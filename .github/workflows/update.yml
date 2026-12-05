@@ -20,9 +20,17 @@ jobs:
         continue-on-error: true
         run: python3 update_okx.py
         working-directory: scripts
+      - name: Binance spot (altcoin, khối lượng, nguồn chính về sau)
+        continue-on-error: true
+        run: python3 update_binance.py
+        working-directory: scripts
       - name: Fear & Greed (Alternative.me)
         continue-on-error: true
         run: python3 update_fear.py
+        working-directory: scripts
+      - name: Đối chiếu giá và khối lượng giữa các nguồn
+        continue-on-error: true
+        run: python3 crosscheck.py
         working-directory: scripts
       - name: Publish validated snapshot
         run: |

@@ -24,7 +24,7 @@ def today_ms():
     return int(time.time() * 1000) // D * D
 
 
-def validate_bars(bars, today, need_volume=True):
+def validate_bars(bars, today, need_volume=True, allow_gaps=False):
     """Nến ngày UTC liên tục, không trùng, không tương lai, OHLC hợp lệ."""
     if not bars:
         raise ValueError('Không có nến')
@@ -39,8 +39,10 @@ def validate_bars(bars, today, need_volume=True):
             raise ValueError(f'OHLC không hợp lệ tại {t}')
         if need_volume and b['v'] < 0:
             raise ValueError(f'Khối lượng âm tại {t}')
-        if i and t - bars[i - 1]['t'] != D:
-            raise ValueError(f'Thiếu hoặc trùng nến sau {bars[i - 1]["t"]}')
+        if i:
+            step = t - bars[i - 1]['t']
+            if step <= 0 or (step != D and not allow_gaps):
+                raise ValueError(f'Thiếu hoặc trùng nến sau {bars[i - 1]["t"]}')
 
 
 def write_json(path, obj):
@@ -63,3 +65,33 @@ def update_manifest(key, entry, legacy=None):
     if legacy:
         m.update(legacy)
     (DATA / 'manifest.json').write_text(json.dumps(m, separators=(',', ':')) + '\n')
+
+
+def fetch_bytes(url, retries=4, pause=2.0):
+    """Tải file nhị phân. Trả None nếu 404 (file chưa tồn tại), lỗi khác thì thử lại rồi báo lỗi."""
+    import urllib.error
+    last = None
+    for k in range(retries):
+        try:
+            req = urllib.request.Request(url, headers={'User-Agent': 'MIS_Data-updater/2'})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            last = e
+        except Exception as e:  # noqa: BLE001
+            last = e
+        time.sleep(pause * (k + 1))
+    raise RuntimeError(f'Không tải được {url}: {last}')
+
+
+def find_gaps(bars):
+    """Danh sách mốc thời gian của các ngày bị thiếu giữa hai nến liền kề (không điền, không nội suy)."""
+    gaps = []
+    for a, b in zip(bars, bars[1:]):
+        t = a['t'] + D
+        while t < b['t']:
+            gaps.append(t)
+            t += D
+    return gaps
