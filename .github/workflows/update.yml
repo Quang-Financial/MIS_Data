@@ -1,4 +1,4 @@
-name: Update BTC USD
+name: Update market data
 on:
   schedule:
     - cron: '15 0 * * *'
@@ -6,18 +6,35 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: bitstamp-update
+  group: market-data-update
   cancel-in-progress: false
 jobs:
   update:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate and update
-        run: python3 scripts/update.py
+      - name: Bitstamp BTC/USD (lịch sử, có khối lượng)
+        run: python3 update.py
+        working-directory: scripts
+      - name: OKX BTC/USDT (nguồn cập nhật về sau)
+        continue-on-error: true
+        run: python3 update_okx.py
+        working-directory: scripts
+      - name: Binance spot (altcoin, khối lượng, nguồn chính về sau)
+        continue-on-error: true
+        run: python3 update_binance.py
+        working-directory: scripts
+      - name: Fear & Greed (Alternative.me)
+        continue-on-error: true
+        run: python3 update_fear.py
+        working-directory: scripts
+      - name: Đối chiếu giá và khối lượng giữa các nguồn
+        continue-on-error: true
+        run: python3 crosscheck.py
+        working-directory: scripts
       - name: Publish validated snapshot
         run: |
           git config user.name "MIS Data Bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/
-          git diff --cached --quiet || (git commit -m "Update completed BTC USD candles" && git push)
+          git diff --cached --quiet || (git commit -m "Update market data" && git push)
